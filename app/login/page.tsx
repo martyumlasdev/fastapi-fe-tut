@@ -31,7 +31,8 @@ export default function LoginPage() {
       const data = await login(email, password);
 
       localStorage.setItem("access_token", data.access_token);
-
+      localStorage.setItem("roles", JSON.stringify(data.roles));
+      
       router.replace("/dashboard/posts");
     } catch (error) {
       if (error instanceof ApiError) {

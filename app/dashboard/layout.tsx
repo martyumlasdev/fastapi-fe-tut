@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -10,18 +11,37 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem("access_token");
 
     if (!token) {
       router.replace("/login");
+      return;
     }
+
+    const roles: string[] = JSON.parse(
+      localStorage.getItem("roles") ?? "[]",
+    );
+
+    setIsAdmin(roles.includes("admin"));
+    setCheckingAuth(false);
   }, [router]);
 
   function handleLogout() {
     localStorage.removeItem("access_token");
+    localStorage.removeItem("roles");
     router.replace("/login");
+  }
+
+  if (checkingAuth) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        Loading...
+      </div>
+    );
   }
 
   return (
@@ -41,27 +61,29 @@ export default function DashboardLayout({
             </Link>
           </div>
 
-          <div className="mt-6">
-            <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Administration
-            </p>
+          {isAdmin && (
+            <div className="mt-6">
+              <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                Administration
+              </p>
 
-            <div className="space-y-1">
-              <Link
-                href="/dashboard/admin/roles"
-                className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
-              >
-                Roles & Permissions
-              </Link>
+              <div className="space-y-1">
+                <Link
+                  href="/dashboard/admin/roles"
+                  className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
+                >
+                  Roles & Permissions
+                </Link>
 
-              <Link
-                href="/dashboard/admin/users"
-                className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
-              >
-                User Role Management
-              </Link>
+                <Link
+                  href="/dashboard/admin/users"
+                  className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
+                >
+                  User Role Management
+                </Link>
+              </div>
             </div>
-          </div>
+          )}
 
           <button
             type="button"
