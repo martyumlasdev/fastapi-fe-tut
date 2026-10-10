@@ -32,20 +32,35 @@ export default function DashboardLayout({
         </div>
 
         <nav className="flex flex-1 flex-col p-4">
-          <div>
+          <div className="space-y-1">
             <Link
               href="/dashboard/posts"
               className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
             >
               My Posts
             </Link>
+          </div>
 
-            <Link
-              href="/dashboard/admin/roles"
-              className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
-            >
-              Roles & Permissions
-            </Link>
+          <div className="mt-6">
+            <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+              Administration
+            </p>
+
+            <div className="space-y-1">
+              <Link
+                href="/dashboard/admin/roles"
+                className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
+              >
+                Roles & Permissions
+              </Link>
+
+              <Link
+                href="/dashboard/admin/users"
+                className="block rounded-lg px-4 py-2.5 text-gray-700 hover:bg-gray-100"
+              >
+                User Role Management
+              </Link>
+            </div>
           </div>
 
           <button

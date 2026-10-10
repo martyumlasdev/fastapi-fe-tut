@@ -213,3 +213,24 @@ export async function removePermission(
     { method: "DELETE" },
   );
 }
+
+
+export async function assignRoleToUser(
+  userId: number,
+  roleId: number,
+): Promise<void> {
+  await apiFetch<void>(
+    `/admin/roles/users/${userId}/roles/${roleId}`,
+    { method: "POST" },
+  );
+}
+
+export async function removeRoleFromUser(
+  userId: number,
+  roleId: number,
+): Promise<void> {
+  await apiFetch<void>(
+    `/admin/roles/users/${userId}/roles/${roleId}`,
+    { method: "DELETE" },
+  );
+}
