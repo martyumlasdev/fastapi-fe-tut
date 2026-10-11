@@ -43,11 +43,25 @@ export interface PaginatedResponse<T> {
   pages: number;
 }
 
-export type PaginationProps = {
+type PaginationData = {
   page: number;
   pages: number;
   total: number;
   size: number;
-  onPageChange: (page: number) => void;
 };
 
+export type PaginationProps = PaginationData &
+  (
+    | {
+        onPageChange: (page: number) => void;
+        hrefBase?: never;
+        queryParam?: never;
+      }
+    | {
+        hrefBase: string;
+        queryParam?: string;
+        onPageChange?: never;
+      }
+  ) & {
+    variant?: "default" | "dark";
+  };

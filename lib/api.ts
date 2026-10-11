@@ -1,4 +1,9 @@
-import type { AdminUser, PaginatedResponse, Permission, Post } from "./types";
+import type {
+  AdminUser,
+  PaginatedResponse,
+  Permission,
+  Post,
+} from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -128,8 +133,13 @@ export async function login(email: string, password: string) {
   return response.json();
 }
 
-export async function getPosts(): Promise<Post[]> {
-  return apiFetch<Post[]>("/posts/");
+export async function getPosts(
+  page = 1,
+  size = 10,
+): Promise<PaginatedResponse<Post>> {
+  return apiFetch<PaginatedResponse<Post>>(
+    `/posts/?page=${page}&size=${size}`,
+  );
 }
 
 export async function getPost(postId: string): Promise<Post> {
