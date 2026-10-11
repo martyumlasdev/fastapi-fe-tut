@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Pagination from "@/components/ui/Pagination";
 import {
   ApiError,
   assignPermission,
@@ -9,11 +10,19 @@ import {
   getRoles,
   removePermission,
 } from "@/lib/api";
-import { Permission, Role } from "@/lib/types";
+import type { Permission, Role } from "@/lib/types";
+
+const PAGE_SIZE = 10;
 
 export default function AdminRolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
+  const [rolesPage, setRolesPage] = useState(1);
+  const [rolesPages, setRolesPages] = useState(1);
+  const [rolesTotal, setRolesTotal] = useState(0);
+  const [permissionsPage, setPermissionsPage] = useState(1);
+  const [permissionsPages, setPermissionsPages] = useState(1);
+  const [permissionsTotal, setPermissionsTotal] = useState(0);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingPermissionId, setSavingPermissionId] = useState<number | null>(
@@ -27,13 +36,18 @@ export default function AdminRolesPage() {
     setError("");
 
     try {
-      const [loadedRoles, loadedPermissions] = await Promise.all([
-        getRoles(),
-        getPermissions(),
+      const [rolesResponse, permissionsResponse] = await Promise.all([
+        getRoles(rolesPage, PAGE_SIZE),
+        getPermissions(permissionsPage, PAGE_SIZE),
       ]);
+      const loadedRoles = rolesResponse.items;
 
       setRoles(loadedRoles);
-      setPermissions(loadedPermissions);
+      setRolesPages(rolesResponse.pages);
+      setRolesTotal(rolesResponse.total);
+      setPermissions(permissionsResponse.items);
+      setPermissionsPages(permissionsResponse.pages);
+      setPermissionsTotal(permissionsResponse.total);
 
       setSelectedRoleId((currentId) => {
         if (
@@ -52,7 +66,7 @@ export default function AdminRolesPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [rolesPage, permissionsPage]);
 
   useEffect(() => {
     void loadData();
@@ -171,6 +185,15 @@ export default function AdminRolesPage() {
                 </button>
               ))}
             </div>
+            <div className="mt-3 border-t border-gray-200">
+              <Pagination
+                page={rolesPage}
+                pages={rolesPages}
+                total={rolesTotal}
+                size={PAGE_SIZE}
+                onPageChange={setRolesPage}
+              />
+            </div>
           </aside>
 
           <section className="min-w-0 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
@@ -190,7 +213,7 @@ export default function AdminRolesPage() {
                     Available permissions
                   </h3>
                   <span className="text-sm text-gray-500">
-                    {selectedRole.permissions.length} of {permissions.length}{" "}
+                    {selectedRole.permissions.length} of {permissionsTotal}{" "}
                     assigned
                   </span>
                 </div>
@@ -238,6 +261,13 @@ export default function AdminRolesPage() {
                     </p>
                   )}
                 </div>
+                <Pagination
+                  page={permissionsPage}
+                  pages={permissionsPages}
+                  total={permissionsTotal}
+                  size={PAGE_SIZE}
+                  onPageChange={setPermissionsPage}
+                />
               </>
             )}
           </section>

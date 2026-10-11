@@ -33,6 +33,9 @@ export default function AdminUsersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [rolesPage, setRolesPage] = useState(1);
+  const [rolesPages, setRolesPages] = useState(1);
+  const [totalRoles, setTotalRoles] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
@@ -45,11 +48,13 @@ export default function AdminUsersPage() {
     try {
       const [usersResponse, rolesResponse] = await Promise.all([
         getAdminUsers(currentPage, PAGE_SIZE),
-        getRoles(),
+        getRoles(rolesPage, PAGE_SIZE),
       ]);
 
       setUsers(usersResponse.items);
-      setRoles(rolesResponse);
+      setRoles(rolesResponse.items);
+      setRolesPages(rolesResponse.pages);
+      setTotalRoles(rolesResponse.total);
       setTotalPages(usersResponse.pages);
       setTotalUsers(usersResponse.total);
 
@@ -71,7 +76,7 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage]);
+  }, [currentPage, rolesPage]);
 
   useEffect(() => {
     void loadData();
@@ -254,6 +259,17 @@ export default function AdminUsersPage() {
                   </div>
                 );
               })}
+            </div>
+          )}
+          {selectedUser && roles.length > 0 && (
+            <div className="border-t border-gray-200 px-5">
+              <Pagination
+                page={rolesPage}
+                pages={rolesPages}
+                total={totalRoles}
+                size={PAGE_SIZE}
+                onPageChange={setRolesPage}
+              />
             </div>
           )}
         </section>

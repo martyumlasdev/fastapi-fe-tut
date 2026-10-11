@@ -5,20 +5,29 @@ import Link from "next/link";
 import { toast } from "sonner";
 
 import Loading from "@/components/ui/Loading";
+import Pagination from "@/components/ui/Pagination";
 import { ApiError, deletePost, getMyPosts } from "@/lib/api";
 import type { Post } from "@/lib/types";
 
+const PAGE_SIZE = 10;
+
 export default function MyPostsPage() {
   const [posts, setPosts] = useState<Post[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalPosts, setTotalPosts] = useState(0);
   const [loading, setLoading] = useState(true);
   const [deletingPostId, setDeletingPostId] = useState<number | null>(null);
 
   useEffect(() => {
     async function loadPosts() {
+      setLoading(true);
       try {
-        const posts = await getMyPosts();
+        const response = await getMyPosts(currentPage, PAGE_SIZE);
 
-        setPosts(posts);
+        setPosts(response.items);
+        setTotalPages(response.pages);
+        setTotalPosts(response.total);
       } catch (error) {
         if (error instanceof ApiError) {
           toast.error(error.message);
@@ -30,8 +39,8 @@ export default function MyPostsPage() {
       }
     }
 
-    loadPosts();
-  }, []);
+    void loadPosts();
+  }, [currentPage]);
 
   if (loading) {
     return <Loading />;
@@ -51,9 +60,14 @@ export default function MyPostsPage() {
 
       await deletePost(String(postId));
 
-      setPosts((currentPosts) =>
-        currentPosts.filter((post) => post.id !== postId),
-      );
+      if (posts.length === 1 && currentPage > 1) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        const response = await getMyPosts(currentPage, PAGE_SIZE);
+        setPosts(response.items);
+        setTotalPages(response.pages);
+        setTotalPosts(response.total);
+      }
 
       toast.success("Post deleted successfully.");
     } catch (error) {
@@ -84,12 +98,12 @@ export default function MyPostsPage() {
         </div>
       </div>
 
-      {posts.length === 0 ? (
+      {posts.length === 0 && totalPosts === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed border-gray-300 bg-white p-12 text-center">
           <h2 className="text-xl font-semibold text-gray-900">No posts yet</h2>
 
           <p className="mt-2 text-gray-600">
-            You haven't created any posts yet.
+            You haven&apos;t created any posts yet.
           </p>
 
           <Link
@@ -99,7 +113,7 @@ export default function MyPostsPage() {
             Create Your First Post
           </Link>
         </div>
-      ) : (
+      ) : posts.length > 0 ? (
         <div className="mt-8 space-y-4">
           {posts.map((post) => (
             <article
@@ -132,6 +146,15 @@ export default function MyPostsPage() {
             </article>
           ))}
         </div>
+      ) : null}
+      {totalPosts > 0 && (
+        <Pagination
+          page={currentPage}
+          pages={totalPages}
+          total={totalPosts}
+          size={PAGE_SIZE}
+          onPageChange={setCurrentPage}
+        />
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import type {
   PaginatedResponse,
   Permission,
   Post,
+  Role,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -146,8 +147,13 @@ export async function getPost(postId: string): Promise<Post> {
   return apiFetch<Post>(`/posts/${postId}`);
 }
 
-export async function getMyPosts(): Promise<Post[]> {
-  return apiFetch<Post[]>("/my/posts/");
+export async function getMyPosts(
+  page = 1,
+  size = 10,
+): Promise<PaginatedResponse<Post>> {
+  return apiFetch<PaginatedResponse<Post>>(
+    `/my/posts/?page=${page}&size=${size}`,
+  );
 }
 
 export async function createPost(
@@ -192,12 +198,22 @@ export async function deletePost(postId: string): Promise<void> {
 }
 
 
-export async function getRoles(): Promise<Role[]> {
-  return apiFetch<Role[]>("/admin/roles/");
+export async function getRoles(
+  page = 1,
+  size = 10,
+): Promise<PaginatedResponse<Role>> {
+  return apiFetch<PaginatedResponse<Role>>(
+    `/admin/roles/?page=${page}&size=${size}`,
+  );
 }
 
-export async function getPermissions(): Promise<Permission[]> {
-  return apiFetch<Permission[]>("/admin/roles/permissions");
+export async function getPermissions(
+  page = 1,
+  size = 10,
+): Promise<PaginatedResponse<Permission>> {
+  return apiFetch<PaginatedResponse<Permission>>(
+    `/admin/roles/permissions?page=${page}&size=${size}`,
+  );
 }
 
 export function getAdminUsers(
