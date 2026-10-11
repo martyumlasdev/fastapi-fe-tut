@@ -33,3 +33,21 @@ export type AdminUser = {
     name: string;
   }[];
 };
+
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+  pages: number;
+}
+
+export type PaginationProps = {
+  page: number;
+  pages: number;
+  total: number;
+  size: number;
+  onPageChange: (page: number) => void;
+};
+

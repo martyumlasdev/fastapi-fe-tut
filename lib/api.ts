@@ -1,4 +1,4 @@
-import type { AdminUser, Permission, Post } from "./types";
+import type { AdminUser, PaginatedResponse, Permission, Post } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -190,8 +190,13 @@ export async function getPermissions(): Promise<Permission[]> {
   return apiFetch<Permission[]>("/admin/roles/permissions");
 }
 
-export async function getAdminUsers(): Promise<AdminUser[]> {
-  return apiFetch<AdminUser[]>("/admin/roles/users");
+export function getAdminUsers(
+  page = 1,
+  size = 10,
+): Promise<PaginatedResponse<AdminUser>> {
+  return apiFetch<PaginatedResponse<AdminUser>>(
+    `/admin/roles/users?page=${page}&size=${size}`,
+  );
 }
 
 export async function assignPermission(

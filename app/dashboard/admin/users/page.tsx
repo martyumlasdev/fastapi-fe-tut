@@ -1,56 +1,77 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+
+import Pagination from "@/components/ui/Pagination";
 import {
-  ApiError,
+  assignRoleToUser,
   getAdminUsers,
   getRoles,
-  assignRoleToUser,
   removeRoleFromUser,
 } from "@/lib/api";
-import type { AdminUser, Role } from "@/lib/types";
+
+type Role = {
+  id: number;
+  name: string;
+  description?: string | null;
+};
+
+type AdminUser = {
+  id: number;
+  email: string;
+  roles: Role[];
+};
+
+const PAGE_SIZE = 10;
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
+
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
+
   const [loading, setLoading] = useState(true);
-  const [savingRoleId, setSavingRoleId] = useState<number | null>(null);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setError(null);
 
     try {
-      const [loadedUsers, loadedRoles] = await Promise.all([
-        getAdminUsers(),
+      const [usersResponse, rolesResponse] = await Promise.all([
+        getAdminUsers(currentPage, PAGE_SIZE),
         getRoles(),
       ]);
 
-      setUsers(loadedUsers);
-      setRoles(loadedRoles);
+      setUsers(usersResponse.items);
+      setRoles(rolesResponse);
+      setTotalPages(usersResponse.pages);
+      setTotalUsers(usersResponse.total);
 
-      setSelectedUserId((currentId) => {
-        if (
-          currentId !== null &&
-          loadedUsers.some((user) => user.id === currentId)
-        ) {
-          return currentId;
+      setSelectedUserId((previousId) => {
+        const selectedUserExists = usersResponse.items.some(
+          (user) => user.id === previousId,
+        );
+
+        if (selectedUserExists) {
+          return previousId;
         }
-        return loadedUsers[0]?.id ?? null;
+
+        return usersResponse.items[0]?.id ?? null;
       });
     } catch (err) {
       setError(
-        err instanceof ApiError
-          ? err.message
-          : "Failed to load users and roles.",
+        err instanceof Error ? err.message : "Failed to load users and roles.",
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentPage]);
 
   useEffect(() => {
     void loadData();
@@ -59,156 +80,184 @@ export default function AdminUsersPage() {
   const selectedUser = users.find((user) => user.id === selectedUserId);
 
   async function toggleRole(role: Role) {
-    if (!selectedUser) return;
+    if (!selectedUser || updatingRoleId !== null) {
+      return;
+    }
 
-    const alreadyAssigned = selectedUser.roles.some(
+    const hasRole = selectedUser.roles.some(
       (userRole) => userRole.id === role.id,
     );
 
-    setSavingRoleId(role.id);
-    setError("");
-    setSuccess("");
+    setUpdatingRoleId(role.id);
+    setError(null);
 
     try {
-      if (alreadyAssigned) {
+      if (hasRole) {
         await removeRoleFromUser(selectedUser.id, role.id);
       } else {
         await assignRoleToUser(selectedUser.id, role.id);
       }
 
-      setSuccess(
-        `${role.name} ${alreadyAssigned ? "removed from" : "assigned to"} ${selectedUser.email}.`,
-      );
-
       await loadData();
     } catch (err) {
       setError(
-        err instanceof ApiError
+        err instanceof Error
           ? err.message
-          : "Failed to update the user's roles.",
+          : "Failed to update the user's role.",
       );
     } finally {
-      setSavingRoleId(null);
+      setUpdatingRoleId(null);
     }
   }
 
-  if (loading) {
-    return <p className="text-gray-600">Loading users and roles...</p>;
-  }
-
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">
+        <h1 className="text-2xl font-semibold text-gray-900">
           User Role Management
         </h1>
+
         <p className="mt-1 text-sm text-gray-600">
-          Assign roles to users to control their permissions.
+          Select a user to view, assign, or remove their roles.
         </p>
       </div>
 
       {error && (
-        <p
+        <div
           role="alert"
-          className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
         >
           {error}
-        </p>
-      )}
-
-      {success && (
-        <p className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
-          {success}
-        </p>
-      )}
-
-      {users.length === 0 ? (
-        <p className="rounded-lg border border-gray-200 bg-white p-6 text-gray-600">
-          No users found.
-        </p>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-[260px_1fr]">
-          <section className="rounded-xl border border-gray-200 bg-white p-4">
-            <h2 className="mb-3 font-semibold text-gray-900">Users</h2>
-
-            <div className="space-y-2">
-              {users.map((user) => (
-                <button
-                  key={user.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedUserId(user.id);
-                    setError("");
-                    setSuccess("");
-                  }}
-                  className={`w-full rounded-lg px-3 py-3 text-left text-sm ${
-                    selectedUserId === user.id
-                      ? "bg-blue-50 text-blue-800 ring-1 ring-blue-200"
-                      : "text-gray-700 hover:bg-gray-50"
-                  }`}
-                >
-                  <span className="block font-medium">{user.email}</span>
-                  <span className="mt-1 block text-xs text-gray-500">
-                    {user.roles.length} assigned role(s)
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="rounded-xl border border-gray-200 bg-white p-5">
-            {selectedUser ? (
-              <>
-                <h2 className="font-semibold text-gray-900">
-                  Roles for {selectedUser.email}
-                </h2>
-                <p className="mt-1 text-sm text-gray-600">
-                  Select a role to assign or remove it.
-                </p>
-
-                <div className="mt-5 divide-y divide-gray-100">
-                  {roles.map((role) => {
-                    const assigned = selectedUser.roles.some(
-                      (userRole) => userRole.id === role.id,
-                    );
-
-                    return (
-                      <label
-                        key={role.id}
-                        className="flex cursor-pointer items-center justify-between gap-4 py-4"
-                      >
-                        <span>
-                          <span className="block font-medium text-gray-900">
-                            {role.name}
-                          </span>
-                          {role.description && (
-                            <span className="mt-1 block text-sm text-gray-500">
-                              {role.description}
-                            </span>
-                          )}
-                        </span>
-
-                        <input
-                          type="checkbox"
-                          checked={assigned}
-                          disabled={savingRoleId !== null}
-                          onChange={() => void toggleRole(role)}
-                          className="h-4 w-4 rounded border-gray-300"
-                          aria-label={`${assigned ? "Remove" : "Assign"} ${role.name} role`}
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <p className="text-gray-600">
-                Select a user to manage their roles.
-              </p>
-            )}
-          </section>
         </div>
       )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Users */}
+        <section className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h2 className="font-semibold text-gray-900">Users</h2>
+
+            <p className="mt-1 text-sm text-gray-600">
+              {totalUsers} users in total
+            </p>
+          </div>
+
+          {loading ? (
+            <p className="p-5 text-sm text-gray-600">Loading users...</p>
+          ) : users.length === 0 ? (
+            <p className="p-5 text-sm text-gray-600">No users found.</p>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {users.map((user) => {
+                const isSelected = user.id === selectedUserId;
+
+                return (
+                  <button
+                    key={user.id}
+                    type="button"
+                    onClick={() => setSelectedUserId(user.id)}
+                    aria-pressed={isSelected}
+                    className={`w-full px-5 py-4 text-left transition-colors ${
+                      isSelected ? "bg-blue-50" : "hover:bg-gray-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-gray-900">
+                          {user.email}
+                        </p>
+
+                        <p className="mt-1 text-sm text-gray-600">
+                          {user.roles.length === 0
+                            ? "No roles assigned"
+                            : user.roles.map((role) => role.name).join(", ")}
+                        </p>
+                      </div>
+
+                      <span className="shrink-0 text-xs text-gray-500">
+                        ID: {user.id}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="border-t border-gray-200 px-5">
+            <Pagination
+              page={currentPage}
+              pages={totalPages}
+              total={totalUsers}
+              size={PAGE_SIZE}
+              onPageChange={setCurrentPage}
+            />
+          </div>
+        </section>
+
+        {/* Roles */}
+        <section className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h2 className="font-semibold text-gray-900">Assign Roles</h2>
+
+            <p className="mt-1 text-sm text-gray-600">
+              {selectedUser
+                ? `Manage roles for ${selectedUser.email}`
+                : "Select a user to manage their roles."}
+            </p>
+          </div>
+
+          {loading ? (
+            <p className="p-5 text-sm text-gray-600">Loading roles...</p>
+          ) : !selectedUser ? (
+            <p className="p-5 text-sm text-gray-600">
+              Select a user from the list to manage their roles.
+            </p>
+          ) : roles.length === 0 ? (
+            <p className="p-5 text-sm text-gray-600">No roles available.</p>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {roles.map((role) => {
+                const hasRole = selectedUser.roles.some(
+                  (userRole) => userRole.id === role.id,
+                );
+
+                const isUpdating = updatingRoleId === role.id;
+
+                return (
+                  <div
+                    key={role.id}
+                    className="flex items-center justify-between gap-4 px-5 py-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-gray-900">{role.name}</p>
+
+                      {role.description && (
+                        <p className="mt-1 text-sm text-gray-600">
+                          {role.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={updatingRoleId !== null}
+                      onClick={() => void toggleRole(role)}
+                      className={`shrink-0 rounded-md border px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+                        hasRole
+                          ? "border-red-200 text-red-700 hover:bg-red-50"
+                          : "border-blue-200 text-blue-700 hover:bg-blue-50"
+                      }`}
+                    >
+                      {isUpdating ? "Saving..." : hasRole ? "Remove" : "Assign"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
