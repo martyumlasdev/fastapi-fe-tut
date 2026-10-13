@@ -21,7 +21,11 @@ export default function LoginPage() {
       return;
     }
 
-    setCheckingAuth(false);
+    const timer = setTimeout(() => {
+      setCheckingAuth(false);
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [router]);
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
@@ -32,7 +36,7 @@ export default function LoginPage() {
 
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("roles", JSON.stringify(data.roles));
-      
+
       router.replace("/dashboard/posts");
     } catch (error) {
       if (error instanceof ApiError) {

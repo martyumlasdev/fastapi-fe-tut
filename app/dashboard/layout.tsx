@@ -26,8 +26,10 @@ export default function DashboardLayout({
       localStorage.getItem("roles") ?? "[]",
     );
 
-    setIsAdmin(roles.includes("admin"));
-    setCheckingAuth(false);
+    setTimeout(() => {
+      setIsAdmin(roles.includes("admin"));
+      setCheckingAuth(false);
+    }, 0);
   }, [router]);
 
   function handleLogout() {

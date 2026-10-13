@@ -97,7 +97,10 @@ export async function apiFetch<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  if (options.body && !headers.has("Content-Type")) {
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  if (options.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -160,14 +163,20 @@ export async function createPost(
   title: string,
   content: string,
   published: boolean = true,
+  image?: File | null,
 ): Promise<Post> {
+  const body = new FormData();
+  body.append("title", title);
+  body.append("content", content);
+  body.append("published", String(published));
+
+  if (image) {
+    body.append("image", image);
+  }
+
   return apiFetch<Post>("/my/posts/", {
     method: "POST",
-    body: JSON.stringify({
-      title,
-      content,
-      published,
-    }),
+    body,
   });
 }
 
