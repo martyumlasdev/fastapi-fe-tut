@@ -10,6 +10,7 @@ export type Post = {
   content: string;
   published: boolean;
   user: User;
+  cover_image_url: string | null;
 };
 
 export type Permission = {

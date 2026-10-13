@@ -8,6 +8,22 @@ import type {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+/**
+ * Resolve a media path returned by the API into an absolute URL.
+ * Returns null when no path is provided.
+ */
+export function resolveMediaUrl(path: string | null | undefined): string | null {
+  if (!path) {
+    return null;
+  }
+
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path;
+  }
+
+  return `${API_URL}${path}`;
+}
+
 export class ApiError extends Error {
   status: number;
 

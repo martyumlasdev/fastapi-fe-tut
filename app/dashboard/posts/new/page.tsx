@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import type { SyntheticEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent, SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -14,7 +14,37 @@ export default function NewPostPage() {
   const [content, setContent] = useState("");
   const [published, setPublished] = useState(true);
   const [image, setImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const previewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, []);
+
+  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+
+    setImage(file);
+
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+
+    if (file) {
+      const objectUrl = URL.createObjectURL(file);
+      previewUrlRef.current = objectUrl;
+      setImagePreview(objectUrl);
+    } else {
+      setImagePreview(null);
+    }
+  }
 
   async function handleSubmit(
     event: SyntheticEvent<HTMLFormElement>,
@@ -122,10 +152,19 @@ export default function NewPostPage() {
             id="image"
             type="file"
             accept="image/*"
-            onChange={(event) => setImage(event.target.files?.[0] || null)}
+            onChange={handleImageChange}
             disabled={isSubmitting}
             className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
+
+          {imagePreview && (
+            <div
+              role="img"
+              aria-label="Selected image preview"
+              className="mt-3 h-48 w-full rounded-lg border border-gray-200 bg-cover bg-center"
+              style={{ backgroundImage: `url(${imagePreview})` }}
+            />
+          )}
         </div>
 
         <label className="flex items-center gap-3">
