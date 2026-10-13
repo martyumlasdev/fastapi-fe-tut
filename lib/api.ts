@@ -205,14 +205,20 @@ export async function updatePost(
   title: string,
   content: string,
   published: boolean,
+  image?: File | null,
 ): Promise<Post> {
+  const body = new FormData();
+  body.append("title", title);
+  body.append("content", content);
+  body.append("published", String(published));
+
+  if (image) {
+    body.append("image", image);
+  }
+
   return apiFetch<Post>(`/my/posts/${postId}`, {
     method: "PUT",
-    body: JSON.stringify({
-      title,
-      content,
-      published,
-    }),
+    body,
   });
 }
 

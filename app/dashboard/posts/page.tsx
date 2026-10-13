@@ -128,6 +128,13 @@ export default function MyPostsPage() {
 
               <div className="mt-4 flex gap-4">
                 <Link
+                  href={`/posts/${post.id}`}
+                  className="text-sm font-medium text-blue-600 hover:underline"
+                >
+                  View
+                </Link>
+
+                <Link
                   href={`/dashboard/posts/${post.id}`}
                   className="text-sm font-medium text-blue-600 hover:underline"
                 >

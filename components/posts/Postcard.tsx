@@ -34,7 +34,18 @@ export default function PostCard({ post }: PostCardProps) {
 
         <p className="mt-3 line-clamp-3 text-gray-600">{post.content}</p>
 
-        <div className="mt-4 text-sm text-gray-500">By {post.user.email}</div>
+        <div className="mt-4 flex items-center justify-between">
+          <span className="text-sm text-gray-500">
+            By {post.user.email}
+          </span>
+
+          <Link
+            href={`/posts/${post.id}`}
+            className="text-sm font-medium text-blue-600 hover:underline"
+          >
+            Read more →
+          </Link>
+        </div>
       </div>
     </article>
   );

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { SyntheticEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent, SyntheticEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -9,6 +9,7 @@ import Loading from "@/components/ui/Loading";
 import {
   ApiError,
   getMyPost,
+  resolveMediaUrl,
   updatePost,
 } from "@/lib/api";
 
@@ -21,9 +22,23 @@ export default function EditPostPage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [published, setPublished] = useState(true);
+  const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
+
+  const [image, setImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const previewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     async function loadPost() {
@@ -33,6 +48,7 @@ export default function EditPostPage() {
         setTitle(post.title);
         setContent(post.content);
         setPublished(post.published);
+        setCoverImageUrl(resolveMediaUrl(post.cover_image_url));
       } catch (error) {
         if (error instanceof ApiError) {
           toast.error(error.message);
@@ -46,6 +62,25 @@ export default function EditPostPage() {
 
     loadPost();
   }, [postId]);
+
+  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+
+    setImage(file);
+
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+
+    if (file) {
+      const objectUrl = URL.createObjectURL(file);
+      previewUrlRef.current = objectUrl;
+      setImagePreview(objectUrl);
+    } else {
+      setImagePreview(null);
+    }
+  }
 
   async function handleSubmit(
     event: SyntheticEvent<HTMLFormElement>,
@@ -70,6 +105,7 @@ export default function EditPostPage() {
         title.trim(),
         content.trim(),
         published,
+        image,
       );
 
       toast.success("Post updated successfully.");
@@ -89,6 +125,8 @@ export default function EditPostPage() {
   if (loading) {
     return <Loading />;
   }
+
+  const previewImage = imagePreview ?? coverImageUrl;
 
   return (
     <div className="max-w-3xl">
@@ -144,6 +182,39 @@ export default function EditPostPage() {
             disabled={isSubmitting}
             className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
+        </div>
+
+        <div>
+          <label
+            htmlFor="image"
+            className="block text-sm font-medium text-gray-700"
+          >
+            Cover Image
+          </label>
+
+          <input
+            id="image"
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+            disabled={isSubmitting}
+            className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+
+          {previewImage && (
+            <div
+              role="img"
+              aria-label="Cover image preview"
+              className="mt-3 h-48 w-full rounded-lg border border-gray-200 bg-cover bg-center"
+              style={{ backgroundImage: `url(${previewImage})` }}
+            />
+          )}
+
+          {!image && coverImageUrl && (
+            <p className="mt-2 text-sm text-gray-500">
+              Select a new image to replace the current cover.
+            </p>
+          )}
         </div>
 
         <label className="flex items-center gap-3">
