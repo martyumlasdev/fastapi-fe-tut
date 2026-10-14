@@ -153,6 +153,22 @@ export async function login(email: string, password: string) {
   return response.json();
 }
 
+export type RegisterInput = {
+  email: string;
+  first_name: string;
+  last_name: string;
+  password: string;
+};
+
+export async function register(
+  input: RegisterInput,
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 export async function getPosts(
   page = 1,
   size = 10,

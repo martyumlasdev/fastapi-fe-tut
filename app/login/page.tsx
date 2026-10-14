@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ApiError, login } from "@/lib/api";
@@ -48,9 +49,11 @@ export default function LoginPage() {
   }
 
   if (checkingAuth) {
-    <main className="flex min-h-screen items-center justify-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
-    </main>;
+    return (
+      <main className="flex min-h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
+      </main>
+    );
   }
 
   return (
@@ -93,6 +96,13 @@ export default function LoginPage() {
           Login
         </button>
       </form>
+
+      <p className="mt-6 text-sm text-gray-300">
+        Don&apos;t have an account?{" "}
+        <Link href="/register" className="text-blue-400 hover:underline">
+          Register
+        </Link>
+      </p>
     </main>
   );
 }
