@@ -35,6 +35,13 @@ export type AdminUser = {
   }[];
 };
 
+export type Notification = {
+  id: number;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string | null;
+};
 
 export interface PaginatedResponse<T> {
   items: T[];

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+import NotificationsLink from "@/components/notifications/NotificationsLink";
+
 export default function DashboardLayout({
   children,
 }: {
@@ -61,6 +63,8 @@ export default function DashboardLayout({
             >
               My Posts
             </Link>
+
+            <NotificationsLink />
           </div>
 
           {isAdmin && (

@@ -1,5 +1,6 @@
 import type {
   AdminUser,
+  Notification,
   PaginatedResponse,
   Permission,
   Post,
@@ -329,5 +330,18 @@ export async function removeRoleFromUser(
   await apiFetch<void>(
     `/admin/roles/users/${userId}/roles/${roleId}`,
     { method: "DELETE" },
+  );
+}
+
+export async function getNotifications(): Promise<Notification[]> {
+  return apiFetch<Notification[]>("/notifications/");
+}
+
+export async function markNotificationAsRead(
+  notificationId: number,
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    `/notifications/${notificationId}/read`,
+    { method: "PATCH" },
   );
 }
