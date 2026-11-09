@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 import NotificationsLink from "@/components/notifications/NotificationsLink";
+import { restoreSession } from "@/lib/api";
+import { useAuth } from "@/lib/AuthProvider";
 
 export default function DashboardLayout({
   children,
@@ -13,32 +15,39 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const { logout } = useAuth();
   const [isAdmin, setIsAdmin] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
+    let cancelled = false;
 
-    if (!token) {
-      router.replace("/login");
-      return;
-    }
+    async function checkAuth() {
+      const hasSession = await restoreSession();
 
-    const roles: string[] = JSON.parse(
-      localStorage.getItem("roles") ?? "[]",
-    );
+      if (cancelled) {
+        return;
+      }
 
-    setTimeout(() => {
+      if (!hasSession) {
+        router.replace("/login");
+        return;
+      }
+
+      const roles: string[] = JSON.parse(
+        localStorage.getItem("roles") ?? "[]",
+      );
+
       setIsAdmin(roles.includes("admin"));
       setCheckingAuth(false);
-    }, 0);
-  }, [router]);
+    }
 
-  function handleLogout() {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("roles");
-    router.replace("/login");
-  }
+    void checkAuth();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   if (checkingAuth) {
     return (
@@ -93,7 +102,9 @@ export default function DashboardLayout({
 
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => {
+              void logout();
+            }}
             className="mt-auto w-full rounded-lg px-4 py-2.5 text-left text-gray-700 hover:bg-gray-100"
           >
             Logout

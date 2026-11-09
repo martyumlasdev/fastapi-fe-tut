@@ -3,20 +3,31 @@
 import {
   createContext,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 
-import { setUnauthorizedHandler } from "./api";
+import { logoutRequest, setUnauthorizedHandler } from "./api";
 
 type AuthContextValue = {
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
 export const AuthContext =
   createContext<AuthContextValue | null>(null);
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+
+  if (context === null) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+
+  return context;
+}
 
 type AuthProviderProps = {
   children: ReactNode;
@@ -29,20 +40,28 @@ export default function AuthProvider({
 
   const isLoggingOut = useRef(false);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     if (isLoggingOut.current) {
       return;
     }
 
     isLoggingOut.current = true;
 
-    localStorage.removeItem("access_token");
-
-    router.replace("/login");
+    try {
+      await logoutRequest();
+      router.replace("/login");
+    } finally {
+      // Allow a future logout without remounting the provider.
+      window.setTimeout(() => {
+        isLoggingOut.current = false;
+      }, 1000);
+    }
   }, [router]);
 
   useEffect(() => {
-    setUnauthorizedHandler(logout);
+    setUnauthorizedHandler(() => {
+      void logout();
+    });
 
     return () => {
       setUnauthorizedHandler(null);

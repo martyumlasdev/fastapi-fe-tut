@@ -45,12 +45,126 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   unauthorizedHandler = handler;
 }
 
+type TokenResponse = {
+  access_token: string;
+  token_type: string;
+  roles?: string[];
+};
+
 function getAccessToken(): string | null {
   if (typeof window === "undefined") {
     return null;
   }
 
   return localStorage.getItem("access_token");
+}
+
+function storeSession(data: TokenResponse) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  localStorage.setItem("access_token", data.access_token);
+
+  if (Array.isArray(data.roles)) {
+    localStorage.setItem("roles", JSON.stringify(data.roles));
+  }
+}
+
+export function clearSession() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("roles");
+}
+
+/*
+ * Refresh tokens are rotated on every use, so concurrent refreshes would
+ * invalidate each other. Share a single in-flight request instead.
+ */
+let refreshPromise: Promise<string | null> | null = null;
+
+export function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") {
+    return Promise.resolve(null);
+  }
+
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const data = (await response.json()) as TokenResponse;
+
+      if (typeof data.access_token !== "string") {
+        return null;
+      }
+
+      storeSession(data);
+      return data.access_token;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+/*
+ * Restore a session from the HttpOnly refresh cookie when no access token
+ * is present (for example after the access token expired or storage was
+ * cleared). Returns whether a usable access token is available.
+ */
+function isAccessTokenExpired(token: string): boolean {
+  try {
+    const base64 = token
+      .split(".")[1]
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const padded = base64.padEnd(
+      Math.ceil(base64.length / 4) * 4,
+      "=",
+    );
+    const payload = JSON.parse(atob(padded));
+
+    if (typeof payload.exp !== "number") {
+      return true;
+    }
+
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
+export async function restoreSession(): Promise<boolean> {
+  const token = getAccessToken();
+
+  if (token && !isAccessTokenExpired(token)) {
+    return true;
+  }
+
+  if (token) {
+    clearSession();
+  }
+
+  const refreshed = await refreshAccessToken();
+
+  return refreshed !== null;
 }
 
 async function getErrorMessage(response: Response): Promise<string> {
@@ -79,35 +193,31 @@ async function fetchWithErrorHandling(
   options?: RequestInit,
   handleUnauthorized = true,
 ): Promise<Response> {
+  let response: Response;
+
   try {
-    const response = await fetch(url, options);
-
-    if (!response.ok) {
-      const message = await getErrorMessage(response);
-
-      if (response.status === 401 && handleUnauthorized) {
-        unauthorizedHandler?.();
-      }
-
-      throw new ApiError(message, response.status);
-    }
-
-    return response;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
-    }
-
+    response = await fetch(url, options);
+  } catch {
     throw new ApiError("Unable to connect to the server. Please try again.", 0);
   }
+
+  if (!response.ok) {
+    const message = await getErrorMessage(response);
+
+    if (response.status === 401 && handleUnauthorized) {
+      unauthorizedHandler?.();
+    }
+
+    throw new ApiError(message, response.status);
+  }
+
+  return response;
 }
 
-export async function apiFetch<T>(
-  endpoint: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const token = getAccessToken();
-
+function withAuthHeaders(
+  options: RequestInit,
+  token: string | null,
+): RequestInit {
   const headers = new Headers(options.headers);
 
   if (token) {
@@ -121,11 +231,10 @@ export async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetchWithErrorHandling(`${API_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  return { ...options, headers };
+}
 
+async function parseResponse<T>(response: Response): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
   }
@@ -133,7 +242,45 @@ export async function apiFetch<T>(
   return response.json();
 }
 
-export async function login(email: string, password: string) {
+export async function apiFetch<T>(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const url = `${API_URL}${endpoint}`;
+
+  try {
+    const response = await fetchWithErrorHandling(
+      url,
+      withAuthHeaders(options, getAccessToken()),
+      false,
+    );
+
+    return parseResponse<T>(response);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      throw error;
+    }
+
+    const token = await refreshAccessToken();
+
+    if (!token) {
+      unauthorizedHandler?.();
+      throw error;
+    }
+
+    const response = await fetchWithErrorHandling(
+      url,
+      withAuthHeaders(options, token),
+    );
+
+    return parseResponse<T>(response);
+  }
+}
+
+export async function login(
+  email: string,
+  password: string,
+): Promise<TokenResponse> {
   const body = new URLSearchParams();
 
   body.append("username", email);
@@ -143,6 +290,7 @@ export async function login(email: string, password: string) {
     `${API_URL}/auth/login`,
     {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
       },
@@ -152,6 +300,46 @@ export async function login(email: string, password: string) {
   );
 
   return response.json();
+}
+
+/*
+ * Revoke the current server-side session before clearing local state.
+ * If the access token is missing or expired, refresh it first so the
+ * logout endpoint can still identify the session.
+ */
+export async function logoutRequest(): Promise<void> {
+  try {
+    const sendLogout = (token: string) =>
+      fetch(`${API_URL}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+    let token = getAccessToken();
+
+    if (!token) {
+      token = await refreshAccessToken();
+    }
+
+    if (token) {
+      const response = await sendLogout(token);
+
+      if (response.status === 401) {
+        const refreshed = await refreshAccessToken();
+
+        if (refreshed) {
+          await sendLogout(refreshed);
+        }
+      }
+    }
+  } catch {
+    // Ignore network errors; local session state is cleared regardless.
+  } finally {
+    clearSession();
+  }
 }
 
 export type RegisterInput = {

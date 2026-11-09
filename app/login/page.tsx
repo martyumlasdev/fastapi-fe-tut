@@ -5,7 +5,7 @@ import type { SyntheticEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ApiError, login } from "@/lib/api";
+import { ApiError, login, restoreSession } from "@/lib/api";
 import { toast } from "sonner";
 
 export default function LoginPage() {
@@ -15,18 +15,28 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
+    let cancelled = false;
 
-    if (token) {
-      router.replace("/dashboard/posts");
-      return;
+    async function checkAuth() {
+      const hasSession = await restoreSession();
+
+      if (cancelled) {
+        return;
+      }
+
+      if (hasSession) {
+        router.replace("/dashboard/posts");
+        return;
+      }
+
+      setCheckingAuth(false);
     }
 
-    const timer = setTimeout(() => {
-      setCheckingAuth(false);
-    }, 0);
+    void checkAuth();
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
@@ -36,7 +46,7 @@ export default function LoginPage() {
       const data = await login(email, password);
 
       localStorage.setItem("access_token", data.access_token);
-      localStorage.setItem("roles", JSON.stringify(data.roles));
+      localStorage.setItem("roles", JSON.stringify(data.roles ?? []));
 
       router.replace("/dashboard/posts");
     } catch (error) {
